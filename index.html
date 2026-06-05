@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PokéCraft – Pokérogue Team Builder</title>
+  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="PokéCraft – The ultimate Pokérogue team builder. Build and analyze your team, compare Pokémon, check type matchups, and dominate your runs.">
+  <meta name="keywords" content="pokérogue, pokemon, team builder, type chart, pokédex, moves">
+  <meta property="og:title" content="PokéCraft – Pokérogue Team Builder">
+  <meta property="og:description" content="Build the perfect Pokérogue team. Compare Pokémon, check weaknesses, and plan your moves.">
+  <meta name="theme-color" content="#6c63ff">
+</head>
+<body>
+  <!-- SPLASH SCREEN -->
+  <div id="splash-screen">
+    <div id="splash-inner">
+      <svg viewBox="0 0 340 340" width="160" height="160" role="img">
+        <title>PokéCraft</title>
+        <circle cx="170" cy="170" r="160" fill="#1a1a2e"/>
+        <circle cx="170" cy="170" r="154" fill="none" stroke="#6c63ff" stroke-width="2" opacity="0.5"/>
+        <circle cx="170" cy="18"  r="3" fill="#6c63ff" opacity="0.7"/>
+        <circle cx="170" cy="322" r="3" fill="#6c63ff" opacity="0.7"/>
+        <circle cx="18"  cy="170" r="3" fill="#6c63ff" opacity="0.7"/>
+        <circle cx="322" cy="170" r="3" fill="#6c63ff" opacity="0.7"/>
+        <path d="M170 60 L242 90 L242 185 Q242 230 170 255 Q98 230 98 185 L98 90 Z" fill="#16213e" stroke="#6c63ff" stroke-width="2"/>
+        <path d="M170 60 L242 90 L242 185 Q242 230 170 255 Q98 230 98 185 L98 90 Z" fill="none" stroke="#8b83ff" stroke-width="0.5" opacity="0.5"/>
+        <path d="M98 165 Q98 95 170 80 Q242 95 242 165 Z" fill="#e63946" opacity="0.22"/>
+        <line x1="95" y1="165" x2="245" y2="165" stroke="#6c63ff" stroke-width="2" opacity="0.8"/>
+        <circle cx="170" cy="165" r="20" fill="#0f0f1e" stroke="#6c63ff" stroke-width="1.5"/>
+        <circle cx="170" cy="165" r="13" fill="#6c63ff"/>
+        <circle cx="170" cy="165" r="5"  fill="#c8c4ff"/>
+        <line x1="118" y1="68" x2="222" y2="258" stroke="#6c63ff" stroke-width="1.5" opacity="0.25"/>
+        <line x1="222" y1="68" x2="118" y2="258" stroke="#6c63ff" stroke-width="1.5" opacity="0.25"/>
+      </svg>
+      <div id="splash-title">Poké<span>Craft</span></div>
+      <div id="splash-sub">Pokérogue Team Builder</div>
+      <div id="splash-bar-wrap"><div id="splash-bar"></div></div>
+    </div>
+  </div>
+
+  <!-- LANGUAGE SELECTION SCREEN -->
+  <div id="lang-screen">
+    <div id="lang-card">
+      <div id="lang-logo">⚔️ PokéCraft</div>
+      <div id="lang-subtitle">Pokérogue Team Builder</div>
+      <div id="lang-features">
+        <span class="lang-feature">📖 Pokédex</span>
+        <span class="lang-feature">🛡️ Team Builder</span>
+        <span class="lang-feature">⚖️ Compare</span>
+        <span class="lang-feature">⚔️ Team vs Team</span>
+      </div>
+      <div id="lang-title">Choose your language</div>
+      <div id="lang-grid">
+        <button class="lang-btn" onclick="selectLang('no')">🇳🇴 Norsk</button>
+        <button class="lang-btn" onclick="selectLang('en')">🇬🇧 English</button>
+        <button class="lang-btn" onclick="selectLang('de')">🇩🇪 Deutsch</button>
+        <button class="lang-btn" onclick="selectLang('fr')">🇫🇷 Français</button>
+        <button class="lang-btn" onclick="selectLang('es')">🇪🇸 Español</button>
+        <button class="lang-btn" onclick="selectLang('it')">🇮🇹 Italiano</button>
+        <button class="lang-btn" onclick="selectLang('pt')">🇧🇷 Português</button>
+        <button class="lang-btn" onclick="selectLang('ja')">🇯🇵 日本語</button>
+        <button class="lang-btn" onclick="selectLang('ko')">🇰🇷 한국어</button>
+        <button class="lang-btn" onclick="selectLang('zh')">🇨🇳 中文</button>
+      </div>
+      <a href="https://ko-fi.com/YOUR_KOFI_USERNAME" target="_blank" id="lang-kofi">☕ Support PokéCraft on Ko-fi</a>
+    </div>
+  </div>
+
+  <div id="app" style="display:none">
+    <header>
+      <div class="logo">
+        <span class="logo-icon">⚔️</span>
+        <span class="logo-text">Poké<span class="logo-accent">Craft</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="header-info" id="header-status">Laster Pokémon-database...</div>
+        <button id="lang-switch-btn" onclick="showLangScreen()" title="Change language">🌐</button>
+        <a href="https://ko-fi.com/YOUR_KOFI_USERNAME" target="_blank" id="kofi-btn" title="Support PokéCraft">☕ Support</a>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="pokedex">📖 Pokédex</button>
+      <button class="tab" data-tab="compare">⚖️ Sammenlign</button>
+      <button class="tab" data-tab="teamvsteam">⚔️ Lag vs Lag</button>
+      <button class="tab" data-tab="team">🛡️ Team <span id="team-badge" class="badge">0/6</span></button>
+    </nav>
+
+    <!-- POKÉDEX TAB -->
+    <div id="tab-pokedex" class="tab-content active">
+      <div class="search-row">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Søk på navn eller nummer..." autocomplete="off">
+          <button class="clear-btn" id="clear-search" onclick="clearSearch()">✕</button>
+        </div>
+        <div class="filters">
+          <select id="type-filter" onchange="applyFilters()">
+            <option value="">Alle typer</option>
+          </select>
+          <select id="gen-filter" onchange="applyFilters()">
+            <option value="">Alle gen.</option>
+            <option value="1">Gen I (1–151)</option>
+            <option value="2">Gen II (152–251)</option>
+            <option value="3">Gen III (252–386)</option>
+            <option value="4">Gen IV (387–493)</option>
+            <option value="5">Gen V (494–649)</option>
+            <option value="6">Gen VI (650–721)</option>
+            <option value="7">Gen VII (722–809)</option>
+            <option value="8">Gen VIII (810–905)</option>
+            <option value="9">Gen IX (906–1025)</option>
+          </select>
+          <select id="sort-filter" onchange="applyFilters()">
+            <option value="id">Sorter: #</option>
+            <option value="name">Sorter: Navn</option>
+            <option value="bst">Sorter: BST ↓</option>
+          </select>
+        </div>
+      </div>
+      <div class="pokedex-layout">
+        <div id="pokemon-list" class="pokemon-list">
+          <div class="loading-screen">
+            <div class="pokeball-spin">⚽</div>
+            <div class="loading-text">Laster alle Pokémon...</div>
+            <div class="loading-sub" id="load-progress">Kobler til PokéAPI...</div>
+          </div>
+        </div>
+        <div id="pokemon-detail" class="pokemon-detail">
+          <div class="detail-placeholder">
+            <div class="placeholder-icon">👆</div>
+            <div class="placeholder-text">Velg en Pokémon fra listen</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARE TAB -->
+    <div id="tab-compare" class="tab-content">
+      <div class="compare-header">
+        <div class="compare-slot-wrap" id="compare-slot-A-wrap">
+          <div class="compare-slot" id="compare-slot-A" onclick="openComparePicker('A')">
+            <div class="compare-slot-empty">
+              <div class="compare-slot-icon">➕</div>
+              <div>Klikk for å velge Pokémon A</div>
+            </div>
+          </div>
+        </div>
+        <div class="compare-vs">VS</div>
+        <div class="compare-slot-wrap" id="compare-slot-B-wrap">
+          <div class="compare-slot" id="compare-slot-B" onclick="openComparePicker('B')">
+            <div class="compare-slot-empty">
+              <div class="compare-slot-icon">➕</div>
+              <div>Klikk for å velge Pokémon B</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Picker modal (shared) -->
+      <div id="compare-picker" class="compare-picker" style="display:none">
+        <div class="compare-picker-inner">
+          <div class="compare-picker-header">
+            <span id="compare-picker-title">Velg Pokémon</span>
+            <button onclick="closeComparePicker()">✕</button>
+          </div>
+          <input type="text" id="compare-search" placeholder="Søk..." oninput="filterComparePicker(this.value)" autocomplete="off">
+          <div id="compare-picker-list" class="compare-picker-list"></div>
+        </div>
+      </div>
+
+      <div id="compare-result" class="compare-result">
+        <div class="detail-placeholder">
+          <div class="placeholder-icon">⚖️</div>
+          <div class="placeholder-text">Velg to Pokémon for å sammenligne dem</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEAM VS TEAM TAB -->
+    <div id="tab-teamvsteam" class="tab-content">
+      <div id="tvt-panel" style="flex:1;overflow-y:auto;padding:16px;background:var(--bg)"></div>
+    </div>
+
+    <!-- TEAM TAB -->
+    <div id="tab-team" class="tab-content">
+      <div class="team-layout">
+        <div class="team-builder">
+          <h2 class="section-head">Ditt team</h2>
+          <div class="team-slots" id="team-slots"></div>
+          <div class="team-note">Velg en Pokémon i Pokédex og trykk «Legg til i team». Klikk på en slot for å gå til Pokémonen.</div>
+        </div>
+        <div class="team-analysis" id="team-analysis">
+          <div class="detail-placeholder">
+            <div class="placeholder-icon">🛡️</div>
+            <div class="placeholder-text">Legg til Pokémon for å se teamanalyse</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="pokemon_db.js" onerror="window.POKEMON_DB=undefined"></script>
+  <script src="app.js"></script>
+</body>
+</html>

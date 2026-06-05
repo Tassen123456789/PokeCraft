@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <title>Pokérogue – Lag database v3</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f1117; color: #e8eaf0; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .card { background: #181c27; border: 1px solid #2a3048; border-radius: 14px; padding: 32px; max-width: 600px; width: 100%; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .sub { font-size: 14px; color: #8890a8; margin-bottom: 24px; line-height: 1.6; }
+    .btn { width: 100%; padding: 14px; font-size: 15px; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; transition: all 0.15s; margin-bottom: 10px; }
+    .btn-start { background: #6c63ff; color: white; }
+    .btn-start:hover { background: #7c74ff; }
+    .btn-start:disabled { background: #2a3048; color: #555e78; cursor: not-allowed; }
+    .btn-dl { background: #16a34a; color: white; display: none; }
+    .btn-dl:hover { background: #15803d; }
+    .bar-bg { background: #1e2333; border-radius: 6px; height: 12px; overflow: hidden; margin-bottom: 10px; }
+    .bar { background: #6c63ff; height: 100%; width: 0%; border-radius: 6px; transition: width 0.2s ease; }
+    .status { font-size: 13px; color: #8890a8; margin-bottom: 8px; }
+    .log { background: #1e2333; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px; color: #8890a8; max-height: 200px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 12px; display: none; }
+    .steps { background: #1e2333; border-radius: 10px; padding: 16px 20px; margin-top: 8px; display: none; }
+    .steps h3 { font-size: 13px; color: #8890a8; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .step { display: flex; gap: 12px; margin-bottom: 10px; font-size: 13px; color: #8890a8; align-items: flex-start; }
+    .step-n { background: #2a3048; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; color: #e8eaf0; }
+    code { background: #2a3048; padding: 1px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #a5b4fc; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; margin: 2px; }
+    .new { background: rgba(74,222,128,0.15); color: #4ade80; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>⚡ Pokérogue Database Generator v3</h1>
+  <p class="sub">
+    Lager <code>pokemon_db.js</code> med alle Pokémon inkludert:
+    <span class="tag new">✓ Evolusjons-kjeder</span>
+    <span class="tag new">✓ Mega-former</span>
+    <span class="tag new">✓ Gigantamax</span>
+    <span class="tag new">✓ Regionale varianter</span>
+    <span class="tag new">✓ Alle varianter</span>
+    <br><br>Tar ca. 8–12 minutter første gang, men appen blir helt offline etter det.
+  </p>
+
+  <button class="btn btn-start" id="startBtn" onclick="start()">Start fullstendig nedlasting</button>
+  <button class="btn btn-dl" id="dlBtn" onclick="download()">⬇ Last ned pokemon_db.js</button>
+
+  <div id="progressWrap" style="display:none;margin-bottom:12px">
+    <div class="status" id="statusText">Starter...</div>
+    <div class="bar-bg"><div class="bar" id="bar"></div></div>
+    <div class="status" id="subStatus" style="font-size:11px;color:#555e78"></div>
+  </div>
+  <div class="log" id="log"></div>
+
+  <div class="steps" id="steps">
+    <h3>Hva gjør du nå?</h3>
+    <div class="step"><div class="step-n">1</div><div>Klikk <strong>Last ned pokemon_db.js</strong></div></div>
+    <div class="step"><div class="step-n">2</div><div>Erstatt den gamle <code>pokemon_db.js</code> i <code>pokerouge-helper</code>-mappen</div></div>
+    <div class="step"><div class="step-n">3</div><div>Åpne <code>index.html</code> – evolusjoner og varianter vises nå offline!</div></div>
+  </div>
+</div>
+
+<script>
+const BASE = 'https://pokeapi.co/api/v2';
+let dbData = null;
+
+function log(msg) {
+  const el = document.getElementById('log');
+  el.style.display = 'block';
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+function setProgress(pct, msg, sub) {
+  document.getElementById('bar').style.width = Math.min(100, pct) + '%';
+  document.getElementById('statusText').textContent = msg;
+  if (sub !== undefined) document.getElementById('subStatus').textContent = sub;
+}
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
+  return r.json();
+}
+
+// Parse evo chain into flat stages array
+function parseEvoChain(chain) {
+  const stages = [];
+  function walk(node, depth) {
+    const id = parseInt(node.species.url.split('/').filter(Boolean).pop());
+    const details = node.evolution_details?.[0] || {};
+    const trigger = details.trigger?.name;
+    let method = '';
+    if (trigger === 'level-up') {
+      if (details.min_level) method = 'Nivå ' + details.min_level;
+      else if (details.min_happiness) method = 'Vennlighet';
+      else if (details.held_item) method = details.held_item.name;
+      else if (details.known_move) method = details.known_move.name;
+      else method = 'Level up';
+    } else if (trigger === 'use-item') {
+      method = details.item ? details.item.name : 'Stone';
+    } else if (trigger === 'trade') {
+      method = details.held_item ? 'Trade+' + details.held_item.name : 'Trade';
+    } else if (trigger) {
+      method = trigger;
+    }
+    if (!stages[depth]) stages[depth] = [];
+    stages[depth].push({ id, name: node.species.name, method });
+    (node.evolves_to || []).forEach(n => walk(n, depth + 1));
+  }
+  walk(chain, 0);
+  return stages;
+}
+
+async function start() {
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('startBtn').textContent = 'Laster...';
+  document.getElementById('progressWrap').style.display = 'block';
+
+  try {
+    // Step 1: Pokemon list
+    setProgress(1, 'Henter Pokémon-liste...');
+    log('Henter liste over alle Pokémon...');
+    const listData = await fetchJSON(`${BASE}/pokemon?limit=1025&offset=0`);
+    const entries = listData.results;
+    log(`Fant ${entries.length} Pokémon\n`);
+
+    // Step 2: Fetch all base pokemon data
+    const BATCH = 40;
+    const pokeMap = {};
+    log('Fase 1/3: Henter base Pokémon-data...');
+    for (let i = 0; i < entries.length; i += BATCH) {
+      const batch = entries.slice(i, i + BATCH);
+      const fetched = await Promise.all(batch.map(e =>
+        fetchJSON(e.url).catch(() => null)
+      ));
+      fetched.filter(Boolean).forEach(p => { pokeMap[p.id] = p; });
+      const pct = Math.round((i + BATCH) / entries.length * 35);
+      setProgress(pct, `Fase 1/3: Base data... ${Math.min(100, Math.round((i+BATCH)/entries.length*100))}%`,
+        `${Object.keys(pokeMap).length}/${entries.length} lastet`);
+    }
+    log(`${Object.keys(pokeMap).length} Pokémon-data hentet\n`);
+
+    // Step 3: Fetch species + evo chains (cache evo chains by id)
+    const speciesList = await fetchJSON(`${BASE}/pokemon-species?limit=1025&offset=0`);
+    const speciesEntries = speciesList.results;
+    const speciesMap = {};
+    const evoChainCache = {};
+    log('Fase 2/3: Henter species + evolusjons-kjeder...');
+
+    for (let i = 0; i < speciesEntries.length; i += BATCH) {
+      const batch = speciesEntries.slice(i, i + BATCH);
+      await Promise.all(batch.map(async e => {
+        try {
+          const s = await fetchJSON(e.url);
+          const sid = parseInt(e.url.split('/').filter(Boolean).pop());
+          speciesMap[sid] = s;
+          // Fetch evo chain if not cached
+          if (s.evolution_chain?.url && !evoChainCache[s.evolution_chain.url]) {
+            const ec = await fetchJSON(s.evolution_chain.url).catch(() => null);
+            if (ec) evoChainCache[s.evolution_chain.url] = parseEvoChain(ec.chain);
+          }
+        } catch(e) {}
+      }));
+      const pct = 35 + Math.round((i + BATCH) / speciesEntries.length * 40);
+      setProgress(pct, `Fase 2/3: Species + evo... ${Math.min(100, Math.round((i+BATCH)/speciesEntries.length*100))}%`,
+        `${Math.min(i+BATCH, speciesEntries.length)}/${speciesEntries.length} species`);
+    }
+    log(`${Object.keys(speciesMap).length} species, ${Object.keys(evoChainCache).length} evo-kjeder hentet\n`);
+
+    // Step 4: Fetch all form variants (mega, gmax, alola, galar, etc.)
+    log('Fase 3/3: Henter alle varianter (Mega, Gmax, Alola, Galar...)');
+    const formMap = {}; // variantName -> form data
+    const allVariantUrls = [];
+    Object.values(speciesMap).forEach(s => {
+      (s.varieties || []).forEach(v => {
+        if (!v.is_default) allVariantUrls.push({ name: v.pokemon.name, url: v.pokemon.url });
+      });
+    });
+    log(`Fant ${allVariantUrls.length} varianter å hente...\n`);
+
+    for (let i = 0; i < allVariantUrls.length; i += BATCH) {
+      const batch = allVariantUrls.slice(i, i + BATCH);
+      await Promise.all(batch.map(async v => {
+        try {
+          const p = await fetchJSON(v.url);
+          formMap[v.name] = {
+            id: p.id, name: p.name,
+            types: p.types.map(t => t.type.name),
+            stats: p.stats.reduce((a,s) => { a[s.stat.name] = s.base_stat; return a; }, {}),
+            bst: p.stats.reduce((a,s) => a + s.base_stat, 0),
+            abilities: p.abilities.map(a => ({ name: a.ability.name, hidden: a.is_hidden })),
+            height: p.height, weight: p.weight,
+            sprite: p.sprites.front_default || null,
+            spriteShiny: p.sprites.front_shiny || null,
+            officialArt: p.sprites.other?.['official-artwork']?.front_default || null,
+          };
+        } catch(e) {}
+      }));
+      const pct = 75 + Math.round((i + BATCH) / Math.max(allVariantUrls.length, 1) * 22);
+      setProgress(pct, `Fase 3/3: Varianter... ${Math.min(100, Math.round((i+BATCH)/Math.max(allVariantUrls.length,1)*100))}%`,
+        `${Math.min(i+BATCH, allVariantUrls.length)}/${allVariantUrls.length} varianter`);
+    }
+    log(`${Object.keys(formMap).length} varianter hentet\n`);
+
+    // Step 5: Assemble final DB
+    setProgress(98, 'Pakker database...');
+    const results = Object.values(pokeMap).map(p => {
+      const id = p.id;
+      const species = speciesMap[id] || null;
+      const evoUrl = species?.evolution_chain?.url || null;
+      const evoChain = evoUrl ? (evoChainCache[evoUrl] || null) : null;
+      const varieties = (species?.varieties || []).map(v => ({
+        name: v.pokemon.name,
+        isDefault: v.is_default,
+        formData: formMap[v.pokemon.name] || null
+      }));
+      const flavorEntries = (species?.flavor_text_entries || []).filter(e => e.language.name === 'en');
+      const flavor = flavorEntries.length ? flavorEntries[flavorEntries.length-1].flavor_text.replace(/\f|\n/g,' ') : '';
+      return {
+        id, name: p.name,
+        types: p.types.map(t => t.type.name),
+        stats: p.stats.reduce((a,s) => { a[s.stat.name] = s.base_stat; return a; }, {}),
+        bst: p.stats.reduce((a,s) => a + s.base_stat, 0),
+        abilities: p.abilities.map(a => ({ name: a.ability.name, hidden: a.is_hidden })),
+        moves: p.moves.map(m => m.move.name),
+        height: p.height, weight: p.weight,
+        flavor,
+        eggGroups: (species?.egg_groups || []).map(e => e.name),
+        growthRate: species?.growth_rate?.name || null,
+        captureRate: species?.capture_rate ?? null,
+        baseHappiness: species?.base_happiness ?? null,
+        isLegendary: species?.is_legendary || false,
+        isMythical: species?.is_mythical || false,
+        generation: species?.generation?.name || null,
+        evoChain,
+        varieties,
+      };
+    });
+
+    dbData = results;
+    const sizeKB = Math.round(JSON.stringify(results).length / 1024);
+    log(`\n✓ Ferdig! ${results.length} Pokémon med ${Object.keys(formMap).length} varianter.`);
+    log(`Databasestørrelse: ~${sizeKB} KB`);
+    setProgress(100, `✓ ${results.length} Pokémon klare! (${sizeKB} KB)`);
+    document.getElementById('statusText').style.color = '#4ade80';
+    document.getElementById('dlBtn').style.display = 'block';
+    document.getElementById('steps').style.display = 'block';
+    document.getElementById('startBtn').textContent = 'Fullført ✓';
+  } catch(e) {
+    log('FEIL: ' + e.message);
+    setProgress(0, 'Noe gikk galt – sjekk konsollen og prøv igjen');
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').textContent = 'Prøv igjen';
+    console.error(e);
+  }
+}
+
+function download() {
+  if (!dbData) return;
+  const js = 'window.POKEMON_DB = ' + JSON.stringify(dbData) + ';';
+  const blob = new Blob([js], { type: 'application/javascript' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'pokemon_db.js'; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
