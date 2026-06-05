@@ -1,9 +1,9 @@
-# ⚔️ PokéCraft – Pokérogue Team Builder
+# ⚔️ PokéCraft – Pokémon Team Builder for Pokérouge and competitive Pokémon
 
 The ultimate companion app for [Pokérogue](https://pokerogue.net). Build and analyze your team, compare Pokémon stats, check type matchups, and plan your moves – all in one place.
 
-🌐 **Live:** [YOUR_USERNAME.github.io/pokecraft](https://YOUR_USERNAME.github.io/pokecraft)  
-☕ **Support:** [ko-fi.com/YOUR_KOFI_USERNAME](https://ko-fi.com/YOUR_KOFI_USERNAME)
+🌐 **Live:** [Tassen123456789.github.io/pokecraft](https://Tassen123456789.github.io/pokecraft)  
+☕ **Support:** [ko-fi.com/pokecraft](https://ko-fi.com/pokecraft)
 
 ---
 
@@ -27,11 +27,18 @@ Just open the live link above. No installation needed.
 
 ### Run locally
 1. Clone or download this repo
-2. Generate the database (one time only):
-   - Open `lag_database_v3.html` in your browser
-   - Click **Start** and wait ~10 minutes
+2. Place these files in the same folder:
+   - `app.js`
+   - `data.js`
+   - `generate_db.py`
+   - `index.html`
+   - `README.md`
+   - `style.css`
+3. Generate the database (one time only):
+   - Open `Make PokéCraft database.html` in your browser
+   - Click **Start** and wait ~1-2 minutes
    - Download `pokemon_db.js` and place it in this folder
-3. Open `index.html` in your browser
+4. Open `index.html` in your browser
 
 > **Why the database step?** The app loads all Pokémon data locally for instant performance. Without `pokemon_db.js` it falls back to the PokéAPI (slow).
 
